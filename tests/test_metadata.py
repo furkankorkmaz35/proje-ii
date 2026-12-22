@@ -173,3 +173,15 @@ def test_corrupt_ztxt_and_minimal_png_do_not_crash():
     Image.new("RGB", (16, 16), "green").save(buf, format="PNG", pnginfo=info)
     clean_res = analyze(load_image(buf.getvalue(), "clean.png"))
     assert clean_res.details["ai_etiketi_bulundu"] is False
+
+
+def test_empty_raw_bytes_returns_clean_result():
+    img = load_image(
+        (lambda b: (Image.new("RGB", (8, 8)).save(b, format="PNG"), b.getvalue())[1])(io.BytesIO()),
+        "empty_raw.png",
+    )
+    img.raw = b""
+    res = analyze(img)
+    assert res.details["ai_etiketi_bulundu"] is False
+    assert res.details["bulgu_sayisi"] == 0
+    assert res.score == 0.0

@@ -47,3 +47,9 @@ def test_tiny_image_does_not_crash():
     Image.new("RGB", (4, 4), "white").save(buf, format="PNG")
     result = analyze(load_image(buf.getvalue(), "kucuk.png"))
     assert result.details["kişi_sayısı"] == 0
+
+
+def test_empty_bgr_returns_no_people():
+    from core.people import detect_people
+
+    assert detect_people(np.zeros((0, 0, 3), np.uint8)) == []

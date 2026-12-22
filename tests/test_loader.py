@@ -74,3 +74,16 @@ def test_high_bit_depth_gray_keeps_contrast(fmt, values):
     Image.fromarray(values).save(buf, format=fmt)
     arr = np.asarray(load_image(buf.getvalue()).pil)
     assert arr.min() <= 5 and arr.max() >= 250 and 100 < arr.mean() < 155
+
+
+def test_unsupported_pillow_format_raises_friendly_error():
+    with pytest.raises(ImageLoadError, match="Desteklenmeyen format"):
+        load_image(_bytes("PPM"), "x.ppm")
+
+
+def test_oversized_file_raises_friendly_error(monkeypatch):
+    import core.loader as loader
+
+    monkeypatch.setattr(loader, "MAX_BYTES", 10)
+    with pytest.raises(ImageLoadError, match="50 MB"):
+        load_image(_bytes("PNG"), "big.png")

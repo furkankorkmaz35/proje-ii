@@ -28,6 +28,8 @@ def _model():
 
 def detect_people(bgr: np.ndarray) -> list[tuple[int, int, int, int, float]]:
     """Kişi kutuları: (x1, y1, x2, y2, güven), güvene göre azalan sırada."""
+    if bgr is None or bgr.ndim != 3 or bgr.shape[0] == 0 or bgr.shape[1] == 0:
+        return []
     result = _model().predict(bgr, classes=[PERSON], conf=CONF, verbose=False)[0]
     boxes = [
         (*(int(v) for v in xyxy), float(conf))

@@ -50,6 +50,10 @@ def test_tiny_image_does_not_crash():
     assert analyze(_png(np.zeros((3, 3, 3), np.uint8))).details["yüz_sayısı"] == 0
 
 
+def test_empty_bgr_returns_no_faces():
+    assert detect_faces(np.zeros((0, 0, 3), np.uint8)) == []
+
+
 def test_age_model_uses_local_copy_first(monkeypatch):
     # İnternetsiz açılışta Hub'a gitmeden models/hf'deki kopyayı kullanmalı; kopya yoksa indirmeli.
     import transformers

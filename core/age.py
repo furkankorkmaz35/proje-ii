@@ -57,6 +57,8 @@ def _age_model():
 
 def detect_faces(bgr: np.ndarray) -> list[tuple[int, int, int, int, float]]:
     """Yüz kutuları (x, y, genişlik, yükseklik, güven), soldan sağa sıralı, orijinal koordinatlarda."""
+    if bgr is None or bgr.ndim != 3 or bgr.shape[0] == 0 or bgr.shape[1] == 0:
+        return []
     h, w = bgr.shape[:2]
     scale = min(1.0, DETECT_MAX_SIDE / max(h, w))
     small = cv2.resize(bgr, (max(1, round(w * scale)), max(1, round(h * scale)))) if scale < 1 else bgr

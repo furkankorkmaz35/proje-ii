@@ -27,3 +27,16 @@ def test_crashing_module_does_not_crash_app():
     sys.modules["fake_crash"] = mod
     result = run("fake_crash", "Sahte", _img())
     assert "hata" in result.details
+
+
+def test_not_implemented_module_returns_pending_message():
+    mod = types.ModuleType("fake_todo")
+
+    def _todo(_image):
+        raise NotImplementedError
+
+    mod.analyze = _todo
+    sys.modules["fake_todo"] = mod
+    result = run("fake_todo", "Bekleyen", _img())
+    assert result.title == "Bekleyen"
+    assert "hazır değil" in result.verdict
