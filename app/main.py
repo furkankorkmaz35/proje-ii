@@ -15,6 +15,7 @@ import streamlit as st  # noqa: E402
 
 from core.loader import SUPPORTED, ImageLoadError, load_image  # noqa: E402
 from core.registry import ANALYSES, run  # noqa: E402
+from core.report import build_pdf_report, sha256_hex  # noqa: E402
 
 SAMPLES = Path(__file__).resolve().parent / "samples"
 SAMPLE_NAMES = {
@@ -155,7 +156,19 @@ left, right = st.columns([2, 3], gap="large")
 with left:
     st.image(image.pil, caption=name, width="stretch")
     st.markdown(f"**{image.format}** · {image.pil.width}×{image.pil.height} piksel · {len(raw) / 1024:,.0f} KB")
+    st.caption(f"SHA-256: `{sha256_hex(raw)[:16]}...`")
     st.badge("US1 · Format desteklendi", color="green", icon=":material/check_circle:")
+    pdf_bytes = build_pdf_report(image, results)
+    report_name = f"{Path(name).stem}_analiz_raporu.pdf"
+    st.download_button(
+        "Analiz Raporunu İndir",
+        data=pdf_bytes,
+        file_name=report_name,
+        mime="application/pdf",
+        type="primary",
+        use_container_width=True,
+        icon=":material/download:",
+    )
 
 with right:
     st.subheader("Özet")

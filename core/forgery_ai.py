@@ -32,6 +32,8 @@ MODELS = Path(__file__).resolve().parent.parent / "models"
 RELEASE_URL = "https://github.com/MoonBorn0/proje-ii/releases/download/us3-modeller/"
 FILES = {"cnn": "ela_cnn.pt", "effnet": "ela_effnet.pt", "meta": "meta.json"}
 LOCAL = {"cnn": "us3_ela_cnn.pt", "effnet": "us3_ela_effnet.pt", "meta": "us3_meta.json"}
+OPT_LOCAL = {"vit": "us3_ela_vit.pt"}
+VIT_MODEL_NAME = "vit_tiny_patch16_224"
 THRESHOLD = 0.5
 
 
@@ -86,6 +88,13 @@ def build_effnet(pretrained: bool = False):
     return timm.create_model("efficientnet_b0", pretrained=pretrained, num_classes=len(CLASSES))
 
 
+def build_vit(pretrained: bool = False):
+    """Üçüncü AI modeli: ELA görüntüsü üzerinde Vision Transformer (ViT-Tiny)."""
+    import timm
+
+    return timm.create_model(VIT_MODEL_NAME, pretrained=pretrained, num_classes=len(CLASSES))
+
+
 def _fetch(key: str) -> Path:
     path = MODELS / LOCAL[key]
     if not path.exists():
@@ -106,6 +115,11 @@ def _models():
         model = builder()
         model.load_state_dict(torch.load(_fetch(key), map_location="cpu", weights_only=True))
         loaded[key] = model.eval()
+    vit_path = MODELS / OPT_LOCAL["vit"]
+    if vit_path.exists():
+        vit_model = build_vit()
+        vit_model.load_state_dict(torch.load(vit_path, map_location="cpu", weights_only=True))
+        loaded["vit"] = vit_model.eval()
     return loaded, meta
 
 
@@ -132,20 +146,30 @@ def analyze(image: LoadedImage) -> AnalysisResult:
             details={"hata": str(e)},
         )
     _, meta = _models()
-    avg = (probs["cnn"] + probs["effnet"]) / 2
-    votes = {p >= THRESHOLD for p in probs.values()}
-    if len(votes) > 1:  # iki model farklı karar verdi: ortalamaya güvenip tek tarafı seçme
-        verdict, level = "Kararsız: iki model farklı karar verdi", "info"
-    elif avg >= THRESHOLD:
-        verdict, level = "Sahtecilik şüphesi var", "warn"
+    avg = sum(probs.values()) / len(probs)
+    fake_votes = sum(1 for p in probs.values() if p >= THRESHOLD)
+    if len(probs) >= 3:
+        # 3 model (CNN + EfficientNet + ViT): çoğunluk oyu ikili belirsizliği çözer
+        if fake_votes >= 2:
+            verdict, level = "Sahtecilik şüphesi var", "warn"
+        else:
+            verdict, level = "Sahtecilik izi bulunmadı", "ok"
     else:
-        verdict, level = "Sahtecilik izi bulunmadı", "ok"
+        votes = {p >= THRESHOLD for p in probs.values()}
+        if len(votes) > 1:  # iki model farklı karar verdi: ortalamaya güvenip tek tarafı seçme
+            verdict, level = "Kararsız: iki model farklı karar verdi", "info"
+        elif avg >= THRESHOLD:
+            verdict, level = "Sahtecilik şüphesi var", "warn"
+        else:
+            verdict, level = "Sahtecilik izi bulunmadı", "ok"
     details = {
         "ELA-CNN sahte olasılığı": round(probs["cnn"], 3),
         "ELA-EfficientNet-B0 sahte olasılığı": round(probs["effnet"], 3),
-        "ortalama": round(avg, 3),
-        "test sonuçları (CASIA 2.0)": meta.get("test", {}),
     }
+    if "vit" in probs:
+        details["ELA-ViT sahte olasılığı"] = round(probs["vit"], 3)
+    details["ortalama"] = round(avg, 3)
+    details["test sonuçları (CASIA 2.0)"] = meta.get("test", {})
     if level == "info":
         details["kararsızlık"] = ("Modeller eğitimde görmediği türden görüntülerde (ör. çok sıkıştırılmış "
                                   "JPEG) çelişebilir; bu durumda sonuç bildirilmez.")

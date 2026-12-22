@@ -100,3 +100,32 @@ def test_models_downloaded_from_release(models_dir, monkeypatch):
     assert path == models_dir / "us3_ela_effnet.pt" and path.exists()
     fa._fetch("effnet")
     assert len(urls) == 1  # ikinci kez indirmez
+
+
+def test_vit_architecture_runs_forward_pass():
+    model = fa.build_vit().eval()
+    x = torch.zeros((1, 3, fa.INPUT_SIZE, fa.INPUT_SIZE))
+    with torch.no_grad():
+        out = model(x)
+    assert out.shape == (1, len(fa.CLASSES))
+
+
+@pytest.mark.parametrize("vit_prob, level, start", [
+    (0.85, "warn", "Sahtecilik şüphesi"),
+    (0.15, "ok", "Sahtecilik izi bulunmadı"),
+])
+def test_three_models_majority_vote_resolves_tie(random_weights, monkeypatch, vit_prob, level, start):
+    torch.manual_seed(0)
+    torch.save(fa.build_vit().state_dict(), random_weights / fa.OPT_LOCAL["vit"])
+    fa._models.cache_clear()
+
+    # İlk çalıştırmada ViT ağırlığının gerçekten yüklendiğini doğrula
+    loaded_probs = fa.predict(Image.open(PHOTO))
+    assert set(loaded_probs.keys()) == {"cnn", "effnet", "vit"}
+
+    # CNN (0.41) ve EfficientNet (0.88) çeliştiğinde ViT çoğunluk oyuyla karar vermeli
+    monkeypatch.setattr(fa, "predict", lambda img: {"cnn": 0.41, "effnet": 0.88, "vit": vit_prob})
+    result = fa.analyze(load_image(PHOTO.read_bytes(), "zidane.jpg"))
+    assert result.level == level
+    assert result.verdict.startswith(start)
+    assert "ELA-ViT sahte olasılığı" in result.details
